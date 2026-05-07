@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Flow: D1_Project_Points_Deduction
+  Type: Record-Triggered, After Save
+  Object: Client_Project__c
+  Entry Condition: Points_Deducted__c IsChanged
+
+  Purpose: Updates D1_Points_Used__c on the parent Account when the
+  Points_Deducted__c flag changes (set by the Before-Save flow).
+
+    - Flag changed FALSE → TRUE  →  Add project points to Account Used
+    - Flag changed TRUE  → FALSE →  Subtract project points from Account Used
+                                    (floored at 0 to prevent negative balance)
+
+  This flow only updates the Account (a different object), so there is
+  no recursion risk back to Client_Project__c.
+
+  IMPORTANT: If your points field API name is NOT Points__c, update the two
+  formula expressions below (Formula_New_Used_Add and Formula_New_Used_Sub)
+  and the Account lookup field if it is not Account__c.
+-->
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>59.0</apiVersion>
+
+    <!-- ═══════════════════════════════════════════
+         FORMULA RESOURCES
+         ═══════════════════════════════════════════ -->
+
+    <!-- Calculates the new Used value when ADDING points (deduct path).
+         BLANKVALUE treats a null current balance as 0. -->
+    <formulas>
+        <name>Formula_New_Used_Add</name>
+        <dataType>Number</dataType>
+        <expression>BLANKVALUE({!Get_Account_Deduct.D1_Points_Used__c}, 0) + {!$Record.Points__c}</expression>
+        <scale>2</scale>
+    </formulas>
+
+    <!-- Calculates the new Used value when SUBTRACTING points (reverse path).
+         IF result would go negative, floor at 0.
+         Note: &lt; is the XML entity for the less-than sign. -->
+    <formulas>
+        <name>Formula_New_Used_Sub</name>
+        <dataType>Number</dataType>
+        <expression>IF(BLANKVALUE({!Get_Account_Reverse.D1_Points_Used__c}, 0) - {!$Record.Points__c} &lt; 0, 0, BLANKVALUE({!Get_Account_Reverse.D1_Points_Used__c}, 0) - {!$Record.Points__c})</expression>
+        <scale>2</scale>
+    </formulas>
+
+    <!-- ═══════════════════════════════════════════
+         DECISION: Which direction did the flag change?
+         ═══════════════════════════════════════════ -->
+    <decisions>
+        <name>Dec_Which_Operation</name>
+        <label>Deduct or Reverse?</label>
+        <locationX>176</locationX>
+        <locationY>252</locationY>
+        <defaultConnectorLabel>No Action — End</defaultConnectorLabel>
+        <rules>
+            <!-- Flag is now TRUE: deduct points from Account.
+                 Start-element filterFormula already gates entry to true transitions
+                 (including create-with-flag-true), so we only need to route by
+                 current direction here. -->
+            <name>Outcome_Deduct</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Points_Deducted__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <booleanValue>true</booleanValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Get_Account_Deduct</targetReference>
+            </connector>
+            <label>Deduct — Flag is TRUE</label>
+        </rules>
+        <rules>
+            <!-- Flag is now FALSE: reverse (add back) points to Account. -->
+            <name>Outcome_Reverse</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Points_Deducted__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <booleanValue>false</booleanValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Get_Account_Reverse</targetReference>
+            </connector>
+            <label>Reverse — Flag is FALSE</label>
+        </rules>
+    </decisions>
+
+    <!-- ═══════════════════════════════════════════
+         RECORD LOOKUPS
+         ═══════════════════════════════════════════ -->
+
+    <!-- Get Account for the deduct path -->
+    <recordLookups>
+        <name>Get_Account_Deduct</name>
+        <label>Get Account (Deduct Path)</label>
+        <locationX>0</locationX>
+        <locationY>372</locationY>
+        <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
+        <connector>
+            <targetReference>Update_Account_Deduct</targetReference>
+        </connector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Id</field>
+            <operator>EqualTo</operator>
+            <value>
+                <elementReference>$Record.Account__c</elementReference>
+            </value>
+        </filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly>
+        <object>Account</object>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+
+    <!-- Get Account for the reverse path (separate lookup so formulas stay independent) -->
+    <recordLookups>
+        <name>Get_Account_Reverse</name>
+        <label>Get Account (Reverse Path)</label>
+        <locationX>352</locationX>
+        <locationY>372</locationY>
+        <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
+        <connector>
+            <targetReference>Update_Account_Reverse</targetReference>
+        </connector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Id</field>
+            <operator>EqualTo</operator>
+            <value>
+                <elementReference>$Record.Account__c</elementReference>
+            </value>
+        </filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly>
+        <object>Account</object>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+
+    <!-- ═══════════════════════════════════════════
+         RECORD UPDATES
+         ═══════════════════════════════════════════ -->
+
+    <!-- Deduct path: add project points to Account Used -->
+    <recordUpdates>
+        <name>Update_Account_Deduct</name>
+        <label>Add Points to Account D1 Used</label>
+        <locationX>0</locationX>
+        <locationY>492</locationY>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Id</field>
+            <operator>EqualTo</operator>
+            <value>
+                <elementReference>$Record.Account__c</elementReference>
+            </value>
+        </filters>
+        <inputAssignments>
+            <field>D1_Points_Used__c</field>
+            <value>
+                <elementReference>Formula_New_Used_Add</elementReference>
+            </value>
+        </inputAssignments>
+        <object>Account</object>
+    </recordUpdates>
+
+    <!-- Reverse path: subtract project points from Account Used (floored at 0) -->
+    <recordUpdates>
+        <name>Update_Account_Reverse</name>
+        <label>Subtract Points from Account D1 Used</label>
+        <locationX>352</locationX>
+        <locationY>492</locationY>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Id</field>
+            <operator>EqualTo</operator>
+            <value>
+                <elementReference>$Record.Account__c</elementReference>
+            </value>
+        </filters>
+        <inputAssignments>
+            <field>D1_Points_Used__c</field>
+            <value>
+                <elementReference>Formula_New_Used_Sub</elementReference>
+            </value>
+        </inputAssignments>
+        <object>Account</object>
+    </recordUpdates>
+
+    <interviewLabel>D1 Project Points Deduction {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>D1 Project Points Deduction</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Dec_Which_Operation</targetReference>
+        </connector>
+        <!-- Entry condition: enter when the deduction flag's effective state
+             differs from before. ISCHANGED-style filters skip Create entirely;
+             this formula treats Create as "prior was nothing" so a record
+             inserted directly with Status=Pending still triggers the deduct path. -->
+        <filterFormula>IF(ISBLANK({!$Record__Prior.Id}), {!$Record.Points_Deducted__c}, {!$Record.Points_Deducted__c} &lt;&gt; {!$Record__Prior.Points_Deducted__c})</filterFormula>
+        <object>Client_Project__c</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>

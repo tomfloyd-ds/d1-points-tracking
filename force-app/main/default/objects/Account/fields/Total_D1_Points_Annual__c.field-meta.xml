@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Total_D1_Points_Annual__c</fullName>
+    <defaultValue>0</defaultValue>
+    <description>Sum of Points_This_Year__c from all Closed Won Opportunities with an active contract window. Managed by DLRS — do not edit manually.</description>
+    <externalId>false</externalId>
+    <label>Total D1 Points (Annual)</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

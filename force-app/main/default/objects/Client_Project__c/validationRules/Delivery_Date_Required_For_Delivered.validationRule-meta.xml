@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Delivery_Date_Required_For_Delivered</fullName>
+    <active>true</active>
+    <description>Prevents marking a point-bearing project as Delivered without a Delivery Date. Only applies to the 4 D1 point categories — does not affect service hour projects.</description>
+    <errorConditionFormula>AND(
+  ISPICKVAL(Status__c, &apos;Delivered&apos;),
+  ISBLANK(Delivery_Date__c),
+  OR(
+    ISPICKVAL(Project_Category__c, &apos;Concept Testing&apos;),
+    ISPICKVAL(Project_Category__c, &apos;Custom Survey&apos;),
+    ISPICKVAL(Project_Category__c, &apos;Omnibus&apos;),
+    ISPICKVAL(Project_Category__c, &apos;Datassential Custom Solutions Project&apos;)
+  )
+)</errorConditionFormula>
+    <errorMessage>Delivery Date is required before marking this project as Delivered.</errorMessage>
+</ValidationRule>

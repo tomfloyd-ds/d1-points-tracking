@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Account Total D1 Points Annual</label>
+    <protected>false</protected>
+
+    <!-- Active -->
+    <values>
+        <field>dlrs__Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+
+    <!-- Rollup operation -->
+    <values>
+        <field>dlrs__AggregateOperation__c</field>
+        <value xsi:type="xsd:string">Sum</value>
+    </values>
+
+    <!-- Parent object and target field -->
+    <values>
+        <field>dlrs__ParentObject__c</field>
+        <value xsi:type="xsd:string">Account</value>
+    </values>
+    <values>
+        <field>dlrs__AggregateResultField__c</field>
+        <value xsi:type="xsd:string">Total_D1_Points_Annual__c</value>
+    </values>
+
+    <!-- Child object, relationship, and source field -->
+    <values>
+        <field>dlrs__ChildObject__c</field>
+        <value xsi:type="xsd:string">Opportunity</value>
+    </values>
+    <values>
+        <field>dlrs__RelationshipField__c</field>
+        <value xsi:type="xsd:string">AccountId</value>
+    </values>
+    <values>
+        <field>dlrs__FieldToAggregate__c</field>
+        <value xsi:type="xsd:string">Current_Year_Points__c</value>
+    </values>
+
+    <!-- Filter: Closed Won + active contract window
+         Note: &lt; = less-than, &gt; = greater-than (XML encoding) -->
+    <values>
+        <field>dlrs__RelationshipCriteria__c</field>
+        <value xsi:type="xsd:string">StageName = &apos;Closed Won&apos; AND Contract_Start_Date__c &lt;= TODAY AND Contract_End_Date__c &gt;= TODAY</value>
+    </values>
+
+    <!-- Fields that trigger recalculation when changed on Opportunity -->
+    <values>
+        <field>dlrs__RelationshipCriteriaFields__c</field>
+        <value xsi:type="xsd:string">StageName&#10;Year_1_Points__c&#10;Year_2_Points__c&#10;Year_3_Points__c&#10;Contract_Start_Date__c&#10;Contract_End_Date__c&#10;AccountId</value>
+    </values>
+
+    <!-- Realtime mode — recalculates on every qualifying Opportunity change -->
+    <values>
+        <field>dlrs__CalculationMode__c</field>
+        <value xsi:type="xsd:string">Realtime</value>
+    </values>
+
+    <!-- Run as System to avoid sharing rule gaps in rollup calculations -->
+    <values>
+        <field>dlrs__CalculationSharingMode__c</field>
+        <value xsi:type="xsd:string">System</value>
+    </values>
+
+    <values>
+        <field>dlrs__Description__c</field>
+        <value xsi:type="xsd:string">Sums Points_This_Year__c from Closed Won Opportunities with an active contract window (start &lt;= today &lt;= end) up to Account.Total_D1_Points_Annual__c. Managed by DLRS — do not edit the target field manually.</value>
+    </values>
+</CustomMetadata>

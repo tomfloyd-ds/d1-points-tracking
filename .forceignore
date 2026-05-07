@@ -1,0 +1,3 @@
+# Salesforce CLI .forceignore
+.DS_Store
+**/.DS_Store

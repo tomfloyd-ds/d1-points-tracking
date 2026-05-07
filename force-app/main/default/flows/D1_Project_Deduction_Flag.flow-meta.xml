@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Flow: D1_Project_Deduction_Flag
+  Type: Record-Triggered, Before Save
+  Object: Client_Project__c
+  Trigger: Create and Update
+
+  Purpose: Sets the Points_Deducted__c flag on the triggering record
+  BEFORE it is committed to the database.
+
+    - Status → Pending (and flag not already set)  → Points_Deducted__c = TRUE
+    - Status → Cancelled (and flag was set)         → Points_Deducted__c = FALSE
+    - All other transitions                         → no change
+
+  The flag change is detected by the After-Save flow (D1_Project_Points_Deduction)
+  which then updates D1_Points_Used__c on the Account accordingly.
+
+  NOTE: If your points field has a different API name than Points__c, no change is
+  needed in THIS flow — only in the After-Save flow.
+-->
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>59.0</apiVersion>
+
+    <!-- ═══════════════════════════════════════════
+         DECISION 1: Is this a point-bearing category?
+         ═══════════════════════════════════════════ -->
+    <decisions>
+        <name>Dec_Is_Point_Bearing</name>
+        <label>Is Point-Bearing Category?</label>
+        <locationX>176</locationX>
+        <locationY>252</locationY>
+        <defaultConnectorLabel>Not Point-Bearing — End</defaultConnectorLabel>
+        <rules>
+            <name>Is_Point_Bearing_Yes</name>
+            <conditionLogic>or</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Project_Category__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Concept Testing</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <leftValueReference>$Record.Project_Category__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Custom Survey</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <leftValueReference>$Record.Project_Category__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Omnibus</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <leftValueReference>$Record.Project_Category__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Datassential Custom Solutions Project</stringValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Dec_Status_Transition</targetReference>
+            </connector>
+            <label>Yes — Point-Bearing Category</label>
+        </rules>
+    </decisions>
+
+    <!-- ═══════════════════════════════════════════
+         DECISION 2: Which status transition is this?
+         ═══════════════════════════════════════════ -->
+    <decisions>
+        <name>Dec_Status_Transition</name>
+        <label>Which Status Transition?</label>
+        <locationX>176</locationX>
+        <locationY>372</locationY>
+        <defaultConnectorLabel>No Relevant Transition — End</defaultConnectorLabel>
+        <rules>
+            <!-- Outcome A: Record is going TO Pending and flag is not yet set -->
+            <name>Going_To_Pending</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Status__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Pending</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <!-- Prior value != Pending (catches both new records and transitions from other statuses) -->
+                <leftValueReference>$Record__Prior.Status__c</leftValueReference>
+                <operator>NotEqualTo</operator>
+                <rightValue>
+                    <stringValue>Pending</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <!-- Guard: flag not already set (prevents re-deduction on edits of Pending records) -->
+                <leftValueReference>$Record.Points_Deducted__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <booleanValue>false</booleanValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Assign_Flag_True</targetReference>
+            </connector>
+            <label>→ Pending (not yet deducted)</label>
+        </rules>
+        <rules>
+            <!-- Outcome B: Record is going TO Cancelled and points were previously deducted -->
+            <name>Going_To_Cancelled</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Status__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Cancelled</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <!-- Only reverse if points were actually deducted -->
+                <leftValueReference>$Record.Points_Deducted__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <booleanValue>true</booleanValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Assign_Flag_False</targetReference>
+            </connector>
+            <label>→ Cancelled (was deducted)</label>
+        </rules>
+    </decisions>
+
+    <!-- ═══════════════════════════════════════════
+         ASSIGNMENT A: Set deduction flag to TRUE
+         (Before-Save — modifies triggering record directly)
+         ═══════════════════════════════════════════ -->
+    <assignments>
+        <name>Assign_Flag_True</name>
+        <label>Set Points Deducted = True</label>
+        <locationX>0</locationX>
+        <locationY>492</locationY>
+        <assignmentItems>
+            <assignToReference>$Record.Points_Deducted__c</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <booleanValue>true</booleanValue>
+            </value>
+        </assignmentItems>
+    </assignments>
+
+    <!-- ═══════════════════════════════════════════
+         ASSIGNMENT B: Clear deduction flag to FALSE
+         (Before-Save — modifies triggering record directly)
+         ═══════════════════════════════════════════ -->
+    <assignments>
+        <name>Assign_Flag_False</name>
+        <label>Set Points Deducted = False</label>
+        <locationX>352</locationX>
+        <locationY>492</locationY>
+        <assignmentItems>
+            <assignToReference>$Record.Points_Deducted__c</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <booleanValue>false</booleanValue>
+            </value>
+        </assignmentItems>
+    </assignments>
+
+    <interviewLabel>D1 Project Deduction Flag {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>D1 Project Deduction Flag</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Dec_Is_Point_Bearing</targetReference>
+        </connector>
+        <object>Client_Project__c</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordBeforeSave</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>

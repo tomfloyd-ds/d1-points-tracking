@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Points_Deducted__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Set to TRUE automatically when D1 points have been deducted from the Account balance for this project. Prevents double-deduction if the record is edited after going Pending. Managed by Flow — do not edit manually.</description>
+    <externalId>false</externalId>
+    <label>Points Deducted</label>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>
